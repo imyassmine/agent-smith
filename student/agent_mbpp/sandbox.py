@@ -1,8 +1,4 @@
-import json
-import select
-import subprocess
-import sys
-import time
+import json, select, subprocess, sys, time
 from pathlib import Path
 
 from .mcp_client import build_manual, call_tool, list_tools
@@ -43,7 +39,7 @@ class Sandbox:
 
     def _send(self, message: dict) -> None:
         self._worker.stdin.write(json.dumps(message) + "\n")
-        self._worker.stdin.flush()
+        self._worker.stdin.flush() # force l'envoi (Python peut garder le texte dans un buffer)
 
     def close(self) -> None:
         self._worker.kill()

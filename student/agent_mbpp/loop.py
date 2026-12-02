@@ -14,7 +14,7 @@ KEY_NAMES = {
     "openrouter.ai": "OPENROUTER_API_KEY",
 }
 SYSTEM_PROMPT = """You solve tasks by writing Python code.
-Reply with a short thought, then ONE code block:
+Reply with a short thought, then one code block:
 ```python
 # your code
 ```
@@ -22,15 +22,12 @@ Reply with a short thought, then ONE code block:
 Your code is executed and you receive what it printed as a feedback.
 Use print() to see values. Variables persist between steps.
 The variable `tests` holds the task's import lines and assert statements.
-Write the function in a string `solution`, check it with run_tests, fix it if
+Write the code in a string `solution`, check it with run_tests, fix it if
 "success" is false, then call final_answer(solution): the answer is a string
 containing the solution code.
 Example:
 ```python
-solution = '''
-def add(a, b):
-    return a + b
-'''
+solution = "def add(a, b):\n\treturn a + b"
 print(run_tests(solution, tests))
 ```
 <end_code>
@@ -43,11 +40,7 @@ final_answer(solution)
 
 def load_api_keys(provider_url: str) -> list[str]:
     name = KEY_NAMES[urlparse(provider_url).hostname]
-    return [
-        v
-        for k, v in sorted(os.environ.items())
-        if k == name or k.startswith(name + "_")
-    ]
+    return [v for k, v in sorted(os.environ.items()) if k == name]
 
 
 class LLMResponse(BaseModel):
@@ -100,7 +93,10 @@ def generate(
 
 
 def extract_code(text: str) -> tuple[str | None, str]:
-    """Return the first Python code block before <end_code>, or None."""
+    """
+    Return the first Python code block before <end_code>, or None.
+    """
+
     text = text.split("<end_code>")[0]
     parts = text.split("```python\n", 1)
     if len(parts) < 2:
@@ -110,7 +106,7 @@ def extract_code(text: str) -> tuple[str | None, str]:
         if "```" not in parts[1]
         else ""
     )
-    return parts[1].split("```")[0], feedback
+    return parts[1].split("```")[0] or "", feedback
 
 
 def run_agent(
@@ -148,12 +144,10 @@ def run_agent(
             except (httpx.HTTPError, KeyError, ValueError, IndexError) as e:
                 if (
                     isinstance(e, httpx.HTTPStatusError)
-                    and e.response.status_code == 429
+                    and e.response.status_code == httpx.status.HTTP_429_TOO_MANY_REQUESTS
                 ):
                     key_index = (key_index + 1) % len(keys)  # clé suivante
                 last_error = e
-                if retry < MAX_RETRIES:
-                    time.sleep(2**retry)  # attente qui double à chaque échec
         if last_error:
             error = f"LLM call failed after {retry} retries: {last_error}"
             break
@@ -162,11 +156,9 @@ def run_agent(
         )
         code, feedback = extract_code(llm_response.llm_output)
         answer = None
-        if code is None:
-            code = ""
+        if code == "":
             feedback = (
-                "No valid code block was found in the model’s response. "
-                "Reply with a ```python block ending with <end_code>."
+                "No valid code block was found in the model’s response."
             )
         else:
             output, answer = sb.execute_safe_code(code)

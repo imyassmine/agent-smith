@@ -3,15 +3,16 @@ from subprocess import run, TimeoutExpired
 from mcp.server.fastmcp import FastMCP
 
 
-mcp = FastMCP("mbpp-tools")  # crée un serveur MCP
+mcp = FastMCP("mbpp-tools")
 
 
-@mcp.tool()  # enregistre la fonction run_test comme outil MCP
+@mcp.tool()
 def run_tests(code: str, test_list: list[str]) -> str:
     """Run candidate Python code against assert statements.
 
     Returns a JSON string: {"success": bool, "output": str}.
     """
+
     script = code + "\n" + "\n".join(test_list)
     try:
         completed_process = run(
