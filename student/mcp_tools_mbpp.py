@@ -8,8 +8,8 @@ mcp = FastMCP("mbpp-tools")
 
 @mcp.tool()
 def run_tests(code: str, test_list: list[str]) -> str:
-    """Run candidate Python code against assert statements.
-
+    """
+    Run candidate Python code against assert statements.
     Returns a JSON string: {"success": bool, "output": str}.
     """
 
@@ -22,7 +22,7 @@ def run_tests(code: str, test_list: list[str]) -> str:
             timeout=10,
         )
     except TimeoutExpired:
-        return json.dumps({"success": False, "output": f"Timeout after 10s"})
+        return json.dumps({"success": False, "output": "Timeout after 10s"})
     return json.dumps(
         {
             "success": completed_process.returncode == 0,

@@ -8,19 +8,12 @@ EXEC_TIMEOUT = 30  # secondes
 
 
 class Sandbox:
-    """Exécute le code du modèle dans un processus worker séparé.
-
-    Le worker garde ses variables d'une étape à l'autre. Les outils MCP sont
-    appelés ici, côté agent, donc hors du timeout de la sandbox.
-    """
-
     def __init__(self, extra_namespace: dict):
         tools = list_tools()
         self.manual = build_manual(tools)
         self._init_message = {
-            "type": "init",
             "tools": {
-                t.name: list(t.inputSchema.get("properties", {}))
+                t.name: list(t.inputSchema["properties"])
                 for t in tools
             },
             "namespace": extra_namespace,
@@ -29,7 +22,7 @@ class Sandbox:
 
     def _start(self) -> None:
         self._worker = subprocess.Popen(
-            [sys.executable, "-I", str(WORKER)],
+            [sys.executable, str(WORKER)],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             text=True,
@@ -54,11 +47,11 @@ class Sandbox:
         try:
             result = call_tool(message["name"], message["arguments"])
         except Exception as e:
-            return {"type": "tool_result", "error": f"{type(e).__name__}: {e}"}
-        return {"type": "tool_result", "result": result}
+            return {"error": f"{type(e).__name__}: {e}"}
+        return {"result": result}
 
     def execute_safe_code(self, code: str) -> tuple[str, str | None]:
-        self._send({"type": "exec", "code": code})
+        self._send({"code": code})
         remaining = EXEC_TIMEOUT
         while True:
             started = time.monotonic()
