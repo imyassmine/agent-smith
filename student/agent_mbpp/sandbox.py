@@ -1,5 +1,11 @@
-import json, select, subprocess, sys, time
+import json
+import select
+import subprocess
+import sys
+import time
 from pathlib import Path
+
+import fire
 
 from .mcp_client import build_manual, call_tool, list_tools
 
@@ -13,8 +19,7 @@ class Sandbox:
         self.manual = build_manual(tools)
         self._init_message = {
             "tools": {
-                t.name: list(t.inputSchema["properties"])
-                for t in tools
+                t.name: list(t.inputSchema["properties"]) for t in tools
             },
             "namespace": extra_namespace,
         }
@@ -32,52 +37,50 @@ class Sandbox:
 
     def _send(self, message: dict) -> None:
         self._worker.stdin.write(json.dumps(message) + "\n")
-        self._worker.stdin.flush() # force l'envoi (Python peut garder le texte dans un buffer)
-
-    def close(self) -> None:
-        self._worker.kill()
-        self._worker.wait()
-
-    def _restart(self) -> None:
-        self.close()
-        self._start()
-
-    @staticmethod
-    def _run_tool(message: dict) -> dict:
-        try:
-            result = call_tool(message["name"], message["arguments"])
-        except Exception as e:
-            return {"error": f"{type(e).__name__}: {e}"}
-        return {"result": result}
+        self._worker.stdin.flush()
+        # force l'envoi (Python peut garder le texte dans un buffer)
 
     def execute_safe_code(self, code: str) -> tuple[str, str | None]:
         self._send({"code": code})
         remaining = EXEC_TIMEOUT
         while True:
-            started = time.monotonic()
+            started = time.perf_counter()
             ready, _, _ = select.select(
                 [self._worker.stdout], [], [], max(remaining, 0)
             )
             if not ready:
-                self._restart()
+                self._worker.kill()
+                self._worker.wait()
+                self._start()
                 return (
-                    "Execution hit the timeout and output is partial "
-                    "(not available). The sandbox was restarted: variables "
-                    "defined in earlier steps are lost.",
+                    "Timeout. The sandbox was restarted: the variables are lost.",
                     None,
                 )
-            line = self._worker.stdout.readline()
-            if not line:
-                self._restart()
-                return (
-                    "The sandbox process stopped unexpectedly and was "
-                    "restarted: variables defined in earlier steps are lost.",
-                    None,
-                )
-            # Seul le temps passé à attendre le worker compte pour le timeout
-            remaining -= time.monotonic() - started
-            message = json.loads(line)
+            message = json.loads(self._worker.stdout.readline())
+            remaining -= time.perf_counter() - started
             if message["type"] == "tool_call":
-                self._send(self._run_tool(message))
+                self._send(
+                    {
+                        "result": call_tool(
+                            message["name"], message["arguments"]
+                        )
+                    }
+                )
             else:
                 return message["output"], message["answer"]
+
+
+def sandbox(
+    template: str = None, mcp_stdio: str = None, mcp_server: str = None
+) -> None:
+
+
+
+def main() -> None:
+    """Run the Fire CLI."""
+
+    fire.Fire(sandbox)
+
+
+if __name__ == "__main__":
+    main()

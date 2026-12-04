@@ -12,14 +12,11 @@ def build_task_prompt(task: MBPPTaskInput) -> str:
         f"Task definition: {task.task_definition}",
         f"Function definition: {task.function_definition}",
     ]
-    parts.append("Imports needed by the tests: ")
-    parts.extend(task.test_imports)
+    if task.test_imports:
+        parts.append("Imports needed by the tests: ")
+        parts.extend(task.test_imports)
     parts.append("Tests that must pass: ")
     parts.extend(task.test_list)
-    parts.append(
-        "Check your solution with run_tests(solution, tests) "
-        "before calling final_answer."
-    )
     return "\n".join(parts)
 
 
@@ -51,6 +48,7 @@ def agent_mbpp(
 
 def main() -> None:
     """Run the Fire CLI."""
+
     fire.Fire(agent_mbpp)
 
 

@@ -26,9 +26,8 @@ Reply with a short thought, then one code block:
 Your code is executed and you receive what it printed as a feedback.
 Use print() to see values. Variables persist between steps.
 The variable `tests` holds the task's import lines and assert statements.
-Write the code in a string `solution`, check it with run_tests, fix it if
-"success" is false, then call final_answer(solution): the answer is a string
-containing the solution code.
+Write the code in a string `solution`, check it with run_tests(solution, tests), fix it if
+"success" is false, then call final_answer(solution).
 Example:
 ```python
 solution = "def add(a, b):\n\treturn a + b"
@@ -45,7 +44,7 @@ final_answer(solution)
 
 def load_api_keys(provider_url: str) -> list[str]:
     name = KEY_NAMES[urlparse(provider_url).hostname]
-    return [v for k, v in os.environ.items() if k == name]
+    return [v for k, v in os.environ.items() if k.startswith(name)]
 
 
 class LLMResponse(BaseModel):
@@ -139,7 +138,10 @@ def run_agent(
                 last_error = None
                 break
             except httpx.HTTPError as e:
-                if e.response.status_code == httpx.codes.TOO_MANY_REQUESTS:
+                if (
+                    isinstance(e, httpx.HTTPStatusError)
+                    and e.response.status_code == httpx.codes.TOO_MANY_REQUESTS
+                ):
                     key_index = (key_index + 1) % len(keys)  # clé suivante
                 last_error = e
         if last_error:
