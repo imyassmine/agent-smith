@@ -6,7 +6,7 @@ import httpx
 from dotenv import load_dotenv
 from pydantic import BaseModel
 
-from .models import SolutionOutput, StepMetrics
+from .models import SandboxConfig, SolutionOutput, StepMetrics
 from .sandbox import Sandbox
 
 load_dotenv()
@@ -115,7 +115,7 @@ def run_agent(
     benchmark: str,
 ) -> SolutionOutput:
     start = time.perf_counter()
-    sb = Sandbox(extra_namespace)
+    sb = Sandbox(extra_namespace, SandboxConfig())
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT + "\n" + sb.manual},
         {"role": "user", "content": task},

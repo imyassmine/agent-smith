@@ -8,13 +8,13 @@ from pathlib import Path
 import fire
 
 from .mcp_client import build_manual, call_tool, list_tools
-from .models import SandboxConfig as config
+from .models import SandboxConfig
 
-WORKER = Path(__file__).parents[1] / "sandbox_worker.py"
+WORKER = Path(__file__).parent / "sandbox_worker.py"
+
 
 class Sandbox:
-    
-    def __init__(self, extra_namespace: dict):
+    def __init__(self, extra_namespace: dict, config: SandboxConfig) -> None:
         tools = list_tools()
         self.manual = build_manual(tools)
         self._init_message = {
@@ -22,8 +22,9 @@ class Sandbox:
                 t.name: list(t.inputSchema["properties"]) for t in tools
             },
             "namespace": extra_namespace,
-            "config": config.model_dump()
+            "config": config.model_dump(),
         }
+        self._timeout = config.max_execution_time_seconds
         self._start()
 
     def _start(self) -> None:
@@ -43,12 +44,12 @@ class Sandbox:
 
     def execute_safe_code(self, code: str) -> tuple[str, str | None]:
         self._send({"code": code})
-        remaining = config.max_execution_time_seconds
+        remaining = self._timeout
         while True:
             started = time.perf_counter()
             ready, _, _ = select.select(
                 [self._worker.stdout], [], [], max(remaining, 0)
-            ) # évite de passer un temps négatif à select.select()
+            )  # évite de passer un temps négatif à select.select()
             if not ready:
                 self._worker.kill()
                 self._worker.wait()
@@ -59,7 +60,9 @@ class Sandbox:
                 )
             message = json.loads(self._worker.stdout.readline())
             remaining -= time.perf_counter() - started
-            if message["type"] == "tool_call":
+            if "output" in message:
+                return message["output"], message["answer"]
+            else:
                 self._send(
                     {
                         "result": call_tool(
@@ -67,22 +70,23 @@ class Sandbox:
                         )
                     }
                 )
-            else:
-                return message["output"], message["answer"]
 
 
-def sandbox(
-    template: str = None, mcp_stdio: str = None, mcp_server: str = None
-) -> None:
-    if template:
-        Path(template).write_text(build_manual(list_tools()))
-    if mcp_stdio:
-        sys.stdout.write(json.dumps(list_tools()) + "\n")
-        sys.stdout.flush()
-    if mcp_server:
-        pass
-    Sandbox({}).execute_safe_code(code)
+def sandbox() -> None:
+    """Interactive sandbox: run the code you type."""
 
+    sb = Sandbox({}, SandboxConfig())
+    while True:
+        try:
+            code = input(">>> ")
+        except EOFError:
+            break
+        if code.strip() == "exit":
+            break
+        output, answer = sb.execute_safe_code(code)
+        print(output, end="")
+        if answer is not None:
+            print(f"final_answer: {answer}")
 
 
 def main() -> None:

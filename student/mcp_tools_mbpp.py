@@ -1,7 +1,8 @@
-import sys, json
-from subprocess import run, TimeoutExpired
-from mcp.server.fastmcp import FastMCP
+import json
+import sys
+from subprocess import TimeoutExpired, run
 
+from mcp.server.fastmcp import FastMCP
 
 mcp = FastMCP("mbpp-tools")
 

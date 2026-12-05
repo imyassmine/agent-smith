@@ -25,3 +25,14 @@ select = ["E", "F", "W", "I"]
 dev = [
     "ruff>=0.17.4",
 ]
+
+[project.scripts]
+sandbox = "agent_mbpp.sandbox:main"
+
+[build-system]
+requires = ["uv_build>=0.11.0,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = "student"
+module-name = ["agent_mbpp", "agent_swebench"]
