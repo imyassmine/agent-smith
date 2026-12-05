@@ -72,10 +72,14 @@ class Sandbox:
                 )
 
 
-def sandbox() -> None:
+def sandbox(template: str | None = None) -> None:
     """Interactive sandbox: run the code you type."""
-
-    sb = Sandbox({}, SandboxConfig())
+    config = SandboxConfig()
+    if template:
+        config = SandboxConfig.model_validate_json(
+            Path(template).read_text()
+        )
+    sb = Sandbox({}, config)
     while True:
         try:
             code = input(">>> ")
