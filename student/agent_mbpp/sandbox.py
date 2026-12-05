@@ -8,12 +8,12 @@ from pathlib import Path
 import fire
 
 from .mcp_client import build_manual, call_tool, list_tools
+from .models import SandboxConfig as config
 
-WORKER = Path(__file__).with_name("sandbox_worker.py")
-EXEC_TIMEOUT = 30  # secondes
-
+WORKER = Path(__file__).parents[1] / "sandbox_worker.py"
 
 class Sandbox:
+    
     def __init__(self, extra_namespace: dict):
         tools = list_tools()
         self.manual = build_manual(tools)
@@ -22,6 +22,7 @@ class Sandbox:
                 t.name: list(t.inputSchema["properties"]) for t in tools
             },
             "namespace": extra_namespace,
+            "config": config.model_dump()
         }
         self._start()
 
@@ -42,12 +43,12 @@ class Sandbox:
 
     def execute_safe_code(self, code: str) -> tuple[str, str | None]:
         self._send({"code": code})
-        remaining = EXEC_TIMEOUT
+        remaining = config.max_execution_time_seconds
         while True:
             started = time.perf_counter()
             ready, _, _ = select.select(
                 [self._worker.stdout], [], [], max(remaining, 0)
-            )
+            ) # évite de passer un temps négatif à select.select()
             if not ready:
                 self._worker.kill()
                 self._worker.wait()
@@ -73,6 +74,14 @@ class Sandbox:
 def sandbox(
     template: str = None, mcp_stdio: str = None, mcp_server: str = None
 ) -> None:
+    if template:
+        Path(template).write_text(build_manual(list_tools()))
+    if mcp_stdio:
+        sys.stdout.write(json.dumps(list_tools()) + "\n")
+        sys.stdout.flush()
+    if mcp_server:
+        pass
+    Sandbox({}).execute_safe_code(code)
 
 
 
