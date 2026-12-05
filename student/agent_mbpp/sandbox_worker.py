@@ -50,12 +50,12 @@ def relay(name: str, params: list[str], /, *args, **kwargs):
     send({"name": name, "arguments": arguments})
     return receive()["result"]
 
+
 def restricted_import(authorized: list[str], name: str, *args):
     """Import a module only if it is in the authorized list."""
 
     if not any(
-        name == entry
-        or (entry.endswith(".*") and name.startswith(entry[:-1]))
+        name == entry or (entry.endswith(".*") and name.startswith(entry[:-1]))
         for entry in authorized
     ):
         raise ImportError(
@@ -101,9 +101,7 @@ def main() -> None:
     safe_builtins["__import__"] = functools.partial(
         restricted_import, authorized
     )
-    safe_builtins["open"] = functools.partial(
-        restricted_open, allowed
-    )
+    safe_builtins["open"] = functools.partial(restricted_open, allowed)
     namespace["__builtins__"] = safe_builtins
     namespace.update(init["namespace"])
     limit = init["config"]["max_memory_mb"] * 1024 * 1024

@@ -1,5 +1,8 @@
 import os
+import shlex
+import sys
 import time
+from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
@@ -12,6 +15,9 @@ from .sandbox import Sandbox
 load_dotenv()
 
 MAX_RETRIES = 3
+MBPP_SERVER = shlex.join(
+    [sys.executable, str(Path(__file__).parents[1] / "mcp_tools_mbpp.py")]
+)
 SIZE_LIMIT = 1000
 KEY_NAMES = {
     "api.groq.com": "GROQ_API_KEY",
@@ -115,7 +121,7 @@ def run_agent(
     benchmark: str,
 ) -> SolutionOutput:
     start = time.perf_counter()
-    sb = Sandbox(extra_namespace, SandboxConfig())
+    sb = Sandbox(extra_namespace, SandboxConfig(), MBPP_SERVER)
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT + "\n" + sb.manual},
         {"role": "user", "content": task},

@@ -7,20 +7,32 @@ from pathlib import Path
 
 import fire
 
-from .mcp_client import build_manual, call_tool, list_tools
+from .mcp_client import build_manual, call, list_all
 from .models import SandboxConfig
 
 WORKER = Path(__file__).parent / "sandbox_worker.py"
+TIMEOUT_MESSAGE = "Timeout. The sandbox was restarted: the variables are lost."
 
 
 class Sandbox:
-    def __init__(self, extra_namespace: dict, config: SandboxConfig) -> None:
-        tools = list_tools()
-        self.manual = build_manual(tools)
+    def __init__(
+        self,
+        extra_namespace: dict,
+        config: SandboxConfig,
+        server: str | None,
+    ) -> None:
+        self._server = server
+        tools, resources, prompts = (
+            list_all(server) if server else ([], [], [])
+        )
+        self.manual = build_manual(tools, resources, prompts)
+        functions = {t.name: list(t.inputSchema["properties"]) for t in tools}
+        if resources:
+            functions["read_resource"] = ["uri"]
+        if prompts:
+            functions["get_prompt"] = ["name", "arguments"]
         self._init_message = {
-            "tools": {
-                t.name: list(t.inputSchema["properties"]) for t in tools
-            },
+            "tools": functions,
             "namespace": extra_namespace,
             "config": config.model_dump(),
         }
@@ -54,10 +66,7 @@ class Sandbox:
                 self._worker.kill()
                 self._worker.wait()
                 self._start()
-                return (
-                    "Timeout. The sandbox was restarted: the variables are lost.",
-                    None,
-                )
+                return TIMEOUT_MESSAGE, None
             message = json.loads(self._worker.stdout.readline())
             remaining -= time.perf_counter() - started
             if "output" in message:
@@ -65,21 +74,25 @@ class Sandbox:
             else:
                 self._send(
                     {
-                        "result": call_tool(
-                            message["name"], message["arguments"]
+                        "result": call(
+                            self._server,
+                            message["name"],
+                            message["arguments"],
                         )
                     }
                 )
 
 
-def sandbox(template: str | None = None) -> None:
+def sandbox(
+    template: str | None = None,
+    mcp_stdio: str | None = None,
+    mcp_server: str | None = None,
+) -> None:
     """Interactive sandbox: run the code you type."""
     config = SandboxConfig()
     if template:
-        config = SandboxConfig.model_validate_json(
-            Path(template).read_text()
-        )
-    sb = Sandbox({}, config)
+        config = SandboxConfig.model_validate_json(Path(template).read_text())
+    sb = Sandbox({}, config, mcp_stdio or mcp_server)
     while True:
         try:
             code = input(">>> ")
