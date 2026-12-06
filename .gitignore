@@ -11,8 +11,12 @@ LICENSE
 # Python
 .ruff_cache
 cache
+.uvcache
+.hf
 
 # Tests
 trainer
 moulinette
 __pycache__
+*/__pycache__/
+*/*/__pycache__/

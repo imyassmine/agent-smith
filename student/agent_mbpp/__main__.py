@@ -6,6 +6,33 @@ import fire
 from .loop import run_agent
 from .models import MBPPTaskInput
 
+MBPP_SERVER = (
+    f"{sys.executable} {Path(__file__).parents[1] / 'mcp_tools_mbpp.py'}"
+)
+SYSTEM_PROMPT = """You solve tasks by writing Python code.
+Reply with a short thought, then one code block:
+```python
+# your code
+```
+<end_code>
+Your code is executed and you receive what it printed as a feedback.
+Use print() to see values. Variables persist between steps.
+The variable `tests` holds the task's import lines and assert statements.
+Write the code in a string `solution`, check with run_tests(solution, tests),
+fix it if "success" is false, then call final_answer(solution).
+Example:
+```python
+solution = "def add(a, b):\n\treturn a + b"
+print(run_tests(solution, tests))
+```
+<end_code>
+Then, once "success" is true:
+```python
+final_answer(solution)
+```
+<end_code>
+"""
+
 
 def build_task_prompt(task: MBPPTaskInput) -> str:
     parts = [
@@ -40,6 +67,8 @@ def agent_mbpp(
         benchmark="mbpp",
         max_iterations=max_iterations,
         extra_namespace={"tests": task.test_imports + task.test_list},
+        server=MBPP_SERVER,
+        system_prompt=SYSTEM_PROMPT,
     )
     out = Path(output)
     out.parent.mkdir(parents=True, exist_ok=True)

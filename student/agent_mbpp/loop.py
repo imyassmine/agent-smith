@@ -1,7 +1,5 @@
 import os
-import sys
 import time
-from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
@@ -14,33 +12,7 @@ from .sandbox import Sandbox
 load_dotenv()
 
 MAX_RETRIES = 3
-MBPP_SERVER = (
-    f"{sys.executable} {Path(__file__).parents[1] / 'mcp_tools_mbpp.py'}"
-)
 SIZE_LIMIT = 1000
-SYSTEM_PROMPT = """You solve tasks by writing Python code.
-Reply with a short thought, then one code block:
-```python
-# your code
-```
-<end_code>
-Your code is executed and you receive what it printed as a feedback.
-Use print() to see values. Variables persist between steps.
-The variable `tests` holds the task's import lines and assert statements.
-Write the code in a string `solution`, check with run_tests(solution, tests),
-fix it if "success" is false, then call final_answer(solution).
-Example:
-```python
-solution = "def add(a, b):\n\treturn a + b"
-print(run_tests(solution, tests))
-```
-<end_code>
-Then, once "success" is true:
-```python
-final_answer(solution)
-```
-<end_code>
-"""
 
 
 def load_api_keys(provider_url: str) -> list[str]:
@@ -121,13 +93,15 @@ def run_agent(
     max_iterations: int,
     task_id: str,
     benchmark: str,
+    server: str,
+    system_prompt: str,
 ) -> SolutionOutput:
     start = time.perf_counter()
     steps, requests = [], 0
     success, solution, error = False, "", "max_iterations reached"
     try:
-        sb = Sandbox(extra_namespace, SandboxConfig(), MBPP_SERVER)
-        system_prompt = SYSTEM_PROMPT + "\n" + sb.manual
+        sb = Sandbox(extra_namespace, SandboxConfig(), server)
+        system_prompt = system_prompt + "\n" + sb.manual
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": task},
