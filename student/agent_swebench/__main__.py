@@ -12,24 +12,39 @@ MCP_PYTHON = "/opt/miniconda3/bin/python"
 MCP_TOOLS_PATH = "/tmp/agent/mcp_tools_swebench.py"
 EVAL_SCRIPT_PATH = "/testbed/eval.sh"
 SYSTEM_PROMPT = """You fix issues in a repository located at /testbed.
-Reply with a short thought, then one code block:
+Reply with a short thought, then one python code block, ending with
+<end_code>:
 ```python
 # your code
 ```
 <end_code>
-Your code runs in a sandbox and can call the tools described below.
-Use print() to see their output. Variables persist between steps.
+Your code runs in a sandbox and can only call the tools described below.
+Writing a function or a diff in your code does NOT change any file.
+To modify a file you must call edit_file(filepath, old_str, new_str).
+Never write a diff or a patch yourself: the patch comes from get_patch().
+Use print() to see the output of a tool. Variables persist between steps.
 Imports and subprocesses are blocked: use only the listed tools.
 Read small line ranges (about 40 lines) so feedback is not truncated.
-Explore the repository, edit files with edit_file, and check your changes
-with run_tests(). When the tests pass, call final_answer(get_patch()).
+read_file prints "N: " before each line: do not put these in old_str.
+Always answer with a python code block, never with prose only.
+Workflow: explore with search_code and read_file, edit with edit_file,
+check with run_tests(), then call final_answer(get_patch()).
 Example:
 ```python
-print(read_file("/testbed/path/to/file.py", 1, 80))
+print(read_file("/testbed/path/to/file.py", 1, 40))
+```
+<end_code>
+Then edit:
+```python
+print(edit_file("/testbed/path/to/file.py", "old text", "new text"))
+```
+<end_code>
+Once run_tests() passes:
+```python
+final_answer(get_patch())
 ```
 <end_code>
 """
-
 
 def build_task_prompt(task: SWEBenchTaskInput) -> str:
     parts = [f"Repository: {task.repo}", task.problem_statement]

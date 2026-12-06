@@ -12,6 +12,7 @@ from .sandbox import Sandbox
 load_dotenv()
 
 MAX_RETRIES = 3
+RETRY_WAIT_SECONDS = 5
 SIZE_LIMIT = 1000
 
 
@@ -129,6 +130,10 @@ def run_agent(
                         == httpx.codes.TOO_MANY_REQUESTS
                     ):
                         key_index = (key_index + 1) % len(keys)  # clé suivante
+                        wait = e.response.headers.get(
+                            "retry-after", RETRY_WAIT_SECONDS
+                        )
+                        time.sleep(float(wait))
                     last_error = e
             if last_error:
                 error = f"LLM call failed after {retry} retries: {last_error}"
