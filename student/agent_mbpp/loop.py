@@ -1,5 +1,4 @@
 import os
-import shlex
 import sys
 import time
 from pathlib import Path
@@ -15,14 +14,10 @@ from .sandbox import Sandbox
 load_dotenv()
 
 MAX_RETRIES = 3
-MBPP_SERVER = shlex.join(
-    [sys.executable, str(Path(__file__).parents[1] / "mcp_tools_mbpp.py")]
+MBPP_SERVER = (
+    f"{sys.executable} {Path(__file__).parents[1] / 'mcp_tools_mbpp.py'}"
 )
 SIZE_LIMIT = 1000
-KEY_NAMES = {
-    "api.groq.com": "GROQ_API_KEY",
-    "openrouter.ai": "OPENROUTER_API_KEY",
-}
 SYSTEM_PROMPT = """You solve tasks by writing Python code.
 Reply with a short thought, then one code block:
 ```python
@@ -32,8 +27,8 @@ Reply with a short thought, then one code block:
 Your code is executed and you receive what it printed as a feedback.
 Use print() to see values. Variables persist between steps.
 The variable `tests` holds the task's import lines and assert statements.
-Write the code in a string `solution`, check it with run_tests(solution, tests), fix it if
-"success" is false, then call final_answer(solution).
+Write the code in a string `solution`, check with run_tests(solution, tests),
+fix it if "success" is false, then call final_answer(solution).
 Example:
 ```python
 solution = "def add(a, b):\n\treturn a + b"
@@ -49,8 +44,15 @@ final_answer(solution)
 
 
 def load_api_keys(provider_url: str) -> list[str]:
-    name = KEY_NAMES[urlparse(provider_url).hostname]
-    return [v for k, v in os.environ.items() if k.startswith(name)]
+    host = urlparse(provider_url).hostname
+    keys = []
+    for k, v in os.environ.items():
+        provider, found, _ = k.partition("_API_KEY")
+        if found and provider.lower() in host:
+            keys.append(v)
+    if not keys:
+        raise ValueError(f"No API key found in the environment for {host}")
+    return keys
 
 
 class LLMResponse(BaseModel):
@@ -104,7 +106,7 @@ def extract_code(text: str) -> tuple[str, str]:
     if len(text) < 2:
         return "", ""
     feedback = (
-        "code block was malformed (closing ``` missing) but was interpreted anyway\n"
+        "code block was malformed (closing ``` missing) but was interpreted\n"
         if "```" not in text[1]
         else ""
     )
@@ -121,72 +123,81 @@ def run_agent(
     benchmark: str,
 ) -> SolutionOutput:
     start = time.perf_counter()
-    sb = Sandbox(extra_namespace, SandboxConfig(), MBPP_SERVER)
-    messages = [
-        {"role": "system", "content": SYSTEM_PROMPT + "\n" + sb.manual},
-        {"role": "user", "content": task},
-    ]
     steps, requests = [], 0
     success, solution, error = False, "", "max_iterations reached"
-    keys = load_api_keys(provider_url)
-    key_index = 0
-    for i in range(1, max_iterations + 1):
-        for retry in range(MAX_RETRIES + 1):
-            requests += 1
-            try:
-                llm_response = generate(
-                    provider_url,
-                    keys[key_index],
-                    model_name,
-                    messages,
-                    stop_sequences=["<end_code>"],
-                )
-                last_error = None
+    try:
+        sb = Sandbox(extra_namespace, SandboxConfig(), MBPP_SERVER)
+        system_prompt = SYSTEM_PROMPT + "\n" + sb.manual
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": task},
+        ]
+        keys = load_api_keys(provider_url)
+        key_index = 0
+        for i in range(1, max_iterations + 1):
+            for retry in range(MAX_RETRIES + 1):
+                requests += 1
+                try:
+                    llm_response = generate(
+                        provider_url,
+                        keys[key_index],
+                        model_name,
+                        messages,
+                        stop_sequences=["<end_code>"],
+                    )
+                    last_error = None
+                    break
+                except httpx.HTTPError as e:
+                    if (
+                        isinstance(e, httpx.HTTPStatusError)
+                        and e.response.status_code
+                        == httpx.codes.TOO_MANY_REQUESTS
+                    ):
+                        key_index = (key_index + 1) % len(keys)  # clé suivante
+                    last_error = e
+            if last_error:
+                error = f"LLM call failed after {retry} retries: {last_error}"
                 break
-            except httpx.HTTPError as e:
-                if (
-                    isinstance(e, httpx.HTTPStatusError)
-                    and e.response.status_code == httpx.codes.TOO_MANY_REQUESTS
-                ):
-                    key_index = (key_index + 1) % len(keys)  # clé suivante
-                last_error = e
-        if last_error:
-            error = f"LLM call failed after {retry} retries: {last_error}"
-            break
-        messages.append(
-            {"role": "assistant", "content": llm_response.llm_output}
-        )
-        code, feedback = extract_code(llm_response.llm_output)
-        answer = None
-        if code == "":
-            feedback = "No valid code block was found in the model’s response."
-        else:
-            output, answer = sb.execute_safe_code(code)
-            feedback += output or "No output, use print() to see values"
-        if len(feedback) > SIZE_LIMIT:
-            feedback = (
-                feedback[: SIZE_LIMIT // 2]
-                + "\nFeedback was truncated due to size limits\n"
-                + feedback[-SIZE_LIMIT // 2 :]
+            messages.append(
+                {"role": "assistant", "content": llm_response.llm_output}
             )
-        steps.append(
-            StepMetrics(
-                step=i,
-                input_tokens=llm_response.input_tokens,
-                output_tokens=llm_response.output_tokens,
-                request_time_ms=llm_response.request_time_ms,
-                api_url=provider_url,
-                model_name=model_name,
-                llm_output=llm_response.llm_output,
-                sandbox_input=code,
-                sandbox_output=feedback,
-                retries=retry,
+            code, feedback = extract_code(llm_response.llm_output)
+            answer = None
+            if code == "":
+                feedback = (
+                    "No valid code block was found in the model’s response."
+                )
+            else:
+                output, answer = sb.execute_safe_code(code)
+                feedback += output or "No output, use print() to see values"
+            if len(feedback) > SIZE_LIMIT:
+                feedback = (
+                    feedback[: SIZE_LIMIT // 2]
+                    + "\nFeedback was truncated due to size limits\n"
+                    + feedback[-SIZE_LIMIT // 2 :]
+                )
+            steps.append(
+                StepMetrics(
+                    step=i,
+                    input_tokens=llm_response.input_tokens,
+                    output_tokens=llm_response.output_tokens,
+                    request_time_ms=llm_response.request_time_ms,
+                    api_url=provider_url,
+                    model_name=model_name,
+                    llm_output=llm_response.llm_output,
+                    sandbox_input=code,
+                    sandbox_output=feedback,
+                    retries=retry,
+                )
             )
-        )
-        if answer:
-            success, solution, error = True, answer, None
-            break
-        messages.append({"role": "user", "content": f"'feedback': {feedback}"})
+            if answer:
+                success, solution, error = True, answer, None
+                break
+            messages.append(
+                {"role": "user", "content": f"'feedback': {feedback}"}
+            )
+    except Exception as e:
+        error = f"{type(e).__name__}: {e}"
     return SolutionOutput(
         task_id=task_id,
         benchmark=benchmark,
@@ -198,6 +209,6 @@ def run_agent(
         total_output_tokens=sum(s.output_tokens for s in steps),
         total_time_seconds=time.perf_counter() - start,
         steps=steps,
-        system_prompt=SYSTEM_PROMPT + "\n" + sb.manual,
+        system_prompt=system_prompt,
         error=error,
     )
