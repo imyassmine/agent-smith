@@ -11,7 +11,6 @@ from .mcp_client import build_manual, call, list_all
 from .models import SandboxConfig
 
 WORKER = Path(__file__).parent / "sandbox_worker.py"
-TIMEOUT_MESSAGE = "Timeout. The sandbox was restarted: the variables are lost."
 
 
 class Sandbox:
@@ -61,12 +60,14 @@ class Sandbox:
             started = time.perf_counter()
             ready, _, _ = select.select(
                 [self._worker.stdout], [], [], max(remaining, 0)
-            )  # évite de passer un temps négatif à select.select()
+            )
             if not ready:
                 self._worker.kill()
                 self._worker.wait()
                 self._start()
-                return TIMEOUT_MESSAGE, None
+                return (
+                    "Timeout. The sandbox was restarted: the variables are lost.", None
+                    )
             message = json.loads(self._worker.stdout.readline())
             remaining -= time.perf_counter() - started
             if "output" in message:
@@ -89,6 +90,7 @@ def sandbox(
     mcp_server: str | None = None,
 ) -> None:
     """Interactive sandbox: run the code you type."""
+
     config = SandboxConfig()
     if template:
         config = SandboxConfig.model_validate_json(Path(template).read_text())
