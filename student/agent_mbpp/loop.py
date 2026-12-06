@@ -19,9 +19,10 @@ def load_api_keys(provider_url: str) -> list[str]:
     host = urlparse(provider_url).hostname
     keys = []
     for k, v in os.environ.items():
-        provider, found, _ = k.partition("_API_KEY")
-        if found and provider.lower() in host:
-            keys.append(v)
+        if k.endswith("_API_KEY"):
+            provider = k.removesuffix("_API_KEY")
+            if provider.lower() in host:
+                keys.append(v)
     if not keys:
         raise ValueError(f"No API key found in the environment for {host}")
     return keys
