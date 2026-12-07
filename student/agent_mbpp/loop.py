@@ -67,7 +67,7 @@ def generate(
         input_tokens=data["usage"]["prompt_tokens"],
         output_tokens=data["usage"]["completion_tokens"],
         request_time_ms=request_time_ms,
-        llm_output=data["choices"][0]["message"]["content"],
+        llm_output=data["choices"][0]["message"]["content"] or "",
     )
 
 
