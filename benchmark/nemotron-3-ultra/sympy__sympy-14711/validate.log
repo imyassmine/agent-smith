@@ -16,9 +16,9 @@ Correctness: FAILED
 STEP 2: METRICS VALIDATION
 ============================================================
 Iterations: 30 / 30 OK
-Input tokens: 133862 / 300000 OK
-Output tokens: 5513 / 10000 OK
-Time: 216.7s / 900.0s OK
+Input tokens: 134308 / 300000 OK
+Output tokens: 3397 / 10000 OK
+Time: 163.3s / 900.0s OK
 Metrics: VALID
 
 ============================================================
