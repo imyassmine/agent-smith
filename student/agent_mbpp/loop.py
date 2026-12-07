@@ -154,7 +154,7 @@ def run_agent(
                 feedback = (
                     feedback[: SIZE_LIMIT // 2]
                     + "\nFeedback was truncated due to size limits\n"
-                    + feedback[-SIZE_LIMIT // 2 :]
+                    + feedback[-SIZE_LIMIT // 2:]
                 )
             steps.append(
                 StepMetrics(

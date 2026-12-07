@@ -4,8 +4,6 @@ This report compares five models from three free-tier providers on three
 SWE-bench Verified tasks, and measures the effect of one change to the agent's
 system prompt. Every number comes from the `solution.json` files committed
 under `benchmark/` (and from the moulinette `validate` logs next to them).
-The tables can be regenerated with `python3 benchmark/make_tables.py` (it
-also prints the runs of the two models that section 1 leaves out).
 
 ## 1. Setup
 

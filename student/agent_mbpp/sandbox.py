@@ -66,7 +66,8 @@ class Sandbox:
                 self._worker.wait()
                 self._start()
                 return (
-                    "Timeout. The sandbox was restarted: the variables are lost.", None
+                    "Timeout. The sandbox was restarted: "
+                    "the variables are lost.", None
                     )
             message = json.loads(self._worker.stdout.readline())
             remaining -= time.perf_counter() - started

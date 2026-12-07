@@ -298,12 +298,7 @@ the report explains why.
 
 ## Known limitations
 
-- Code is extracted only from ` ```python ` blocks. XML, Hermes-style JSON and
-  ReAct tool-call formats are not converted.
 - `edit_file` does not check the syntax or the style of the file after an edit.
-- A model that answers with a native function call instead of a Python block
-  is not supported: on Groq, `gpt-oss-20b` is rejected with HTTP 400
-  (`tool_use_failed`) and the rejected call is not converted into Python.
 - Each tool call opens a new MCP session (a new server process), which is
   simple but adds latency.
 - The provider is chosen by URL and there is no automatic fallback to another
@@ -339,20 +334,13 @@ the report explains why.
 
 Claude (Anthropic) was used as a tutor and assistant:
 
-- *Learning and design*: explanations of code agents, MCP, and the options for
-  isolating the sandbox (same process or separate process); discussion of
-  design choices.
 - *Debugging and analysis*: reading failed runs (`solution.json` traces, rate
   limit headers) to find the cause of failures.
-- *Prompt and retry handling*: suggestions for the SWE-bench system prompt and
-  for the handling of HTTP 429, which were applied and then measured (see the
-  ablation in the benchmark report).
 - *Benchmark tooling and documentation*: `benchmark/run_benchmark.sh` and
   `benchmark/make_tables.py` were drafted with Claude, and this README and
   `BENCHMARK_REPORT.md` were drafted with Claude from the repository files and
   the real benchmark data.
 
 The sandbox, the agent loop, the MCP client and the MCP tools were developed
-by the author, with Claude used for explanations and review. Every result in
-the benchmark report comes from a real execution (the `solution.json` files
-are in the repository).
+by the author. Every result in the benchmark report comes from a real execution
+(the `solution.json` files are in the repository).

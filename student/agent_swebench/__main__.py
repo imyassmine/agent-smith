@@ -46,6 +46,7 @@ final_answer(get_patch())
 <end_code>
 """
 
+
 def build_task_prompt(task: SWEBenchTaskInput) -> str:
     parts = [f"Repository: {task.repo}", task.problem_statement]
     if task.hints_text:
