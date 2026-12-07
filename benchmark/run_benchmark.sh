@@ -17,12 +17,12 @@ TASKS="sympy__sympy-14711 sympy__sympy-13480 pydata__xarray-4629"
 # folder name | model name | provider url
 MODELS="
 gpt-oss-120b|openai/gpt-oss-120b|https://api.groq.com/openai/v1
-gpt-oss-20b|openai/gpt-oss-20b|https://api.groq.com/openai/v1
 qwen3.8-27b|qwen/qwen3.8-27b|https://api.groq.com/openai/v1
 nemotron-3-ultra|nvidia/nemotron-3-ultra-550b-a55b:free|https://openrouter.ai/api/v1
 laguna-xs-2.1|poolside/laguna-xs-2.1|https://integrate.api.nvidia.com/v1
 minimax-m3.1-flash|minimaxai/minimax-m3.1-flash|https://integrate.api.nvidia.com/v1
-nemotron-3.5-lightning|nvidia/nemotron-3.5-lightning-30b-a3b|https://integrate.api.nvidia.com/v1"
+nemotron-3.5-lightning|nvidia/nemotron-3.5-lightning-30b-a3b|https://integrate.api.nvidia.com/v1
+nemotron-3.5-bolt|nvidia/nemotron-3.5-bolt-e4b|https://integrate.api.nvidia.com/v1"
 
 for TASK in $TASKS; do
     TASK_FILE="$ROOT/benchmark/tasks/$TASK.json"

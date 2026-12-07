@@ -267,7 +267,8 @@ the container in a `finally` block.
 
 ## Benchmark results and analysis
 
-Five free models (three on Groq, two on OpenRouter) on three SWE-bench tasks,
+Five free models (two on Groq, one on OpenRouter, two on NVIDIA) on three
+SWE-bench tasks,
 one run per cell. Full tables, provider reliability, intermediate metrics and
 the ablation are in [BENCHMARK_REPORT.md](BENCHMARK_REPORT.md).
 
@@ -275,11 +276,15 @@ the ablation are in [BENCHMARK_REPORT.md](BENCHMARK_REPORT.md).
 |---|---|---|
 | `openai/gpt-oss-120b` | Groq | 3 |
 | `qwen/qwen3.8-27b` | Groq | 3 |
-| `openai/gpt-oss-20b` | Groq | 0 (Groq rejects its native tool calls with HTTP 400) |
+| `nvidia/nemotron-3.5-lightning-30b-a3b` | NVIDIA | 2 |
+| `nvidia/nemotron-3.5-bolt-e4b` | NVIDIA | 2 |
 | `nvidia/nemotron-3-ultra-550b-a55b:free` | OpenRouter | 1 (one other run cut by HTTP 429) |
-| `baidu/ernie-5.5-flash-preview:free` | OpenRouter | 0 (HTTP 404 on every run: model no longer served) |
 
-- The two solving models use at most 22 399 input tokens, 1 865 output tokens
+Four other models were tried and could not be run by the agent
+(`gpt-oss-20b`, `ernie-5.5-flash`, `laguna-xs-2.1`, `minimax-m3.1-flash`);
+the report explains why.
+
+- The two models that solve all three tasks use at most 22 399 input tokens, 1 865 output tokens
   and 122 s per task, far below the limits (300 000, 10 000, 900 s).
 - Groq's free tier is limited to 8 000 tokens per minute, which made 19% to
   33% of the requests of the successful runs hit a 429; waiting for
