@@ -15,10 +15,10 @@ Correctness: FAILED
 ============================================================
 STEP 2: METRICS VALIDATION
 ============================================================
-Iterations: 15 / 30 OK
-Input tokens: 55078 / 300000 OK
-Output tokens: 4387 / 10000 OK
-Time: 152.9s / 900.0s OK
+Iterations: 30 / 30 OK
+Input tokens: 129718 / 300000 OK
+Output tokens: 6114 / 10000 OK
+Time: 334.2s / 900.0s OK
 Metrics: VALID
 
 ============================================================
