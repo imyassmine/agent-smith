@@ -1,0 +1,15 @@
+{
+  "task_id": "pydata__xarray-4629",
+  "benchmark": "swebench",
+  "success": false,
+  "solution": "",
+  "iterations": 0,
+  "total_requests": 0,
+  "total_input_tokens": 0,
+  "total_output_tokens": 0,
+  "total_time_seconds": 0.12613788695307449,
+  "steps": [],
+  "system_prompt": "You fix issues in a repository located at /testbed.\nReply with a short thought, then one python code block, ending with\n<end_code>:\n```python\n# your code\n```\n<end_code>\nYour code runs in a sandbox and can only call the tools described below.\nWriting a function or a diff in your code does NOT change any file.\nTo modify a file you must call edit_file(filepath, old_str, new_str).\nNever write a diff or a patch yourself: the patch comes from get_patch().\nUse print() to see the output of a tool. Variables persist between steps.\nImports and subprocesses are blocked: use only the listed tools.\nRead small line ranges (about 40 lines) so feedback is not truncated.\nread_file prints \"N: \" before each line: do not put these in old_str.\nAlways answer with a python code block, never with prose only.\nWorkflow: explore with search_code and read_file, edit with edit_file,\ncheck with run_tests(), then call final_answer(get_patch()).\nExample:\n```python\nprint(read_file(\"/testbed/path/to/file.py\", 1, 40))\n```\n<end_code>\nThen edit:\n```python\nprint(edit_file(\"/testbed/path/to/file.py\", \"old text\", \"new text\"))\n```\n<end_code>\nOnce run_tests() passes:\n```python\nfinal_answer(get_patch())\n```\n<end_code>\n",
+  "error": "ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)",
+  "timestamp": "2026-12-07T10:38:45.426220"
+}

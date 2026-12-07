@@ -275,9 +275,9 @@ the ablation are in [BENCHMARK_REPORT.md](BENCHMARK_REPORT.md).
 |---|---|---|
 | `openai/gpt-oss-120b` | Groq | 3 |
 | `qwen/qwen3.8-27b` | Groq | 3 |
-| `openai/gpt-oss-20b` | Groq | 0 (HTTP 400 on every request) |
-| `nvidia/nemotron-3-ultra-550b-a55b:free` | OpenRouter | 0 (2 of 3 runs cut by HTTP 429) |
-| `baidu/ernie-5.5-flash-preview:free` | OpenRouter | 0 (HTTP 429 on every run) |
+| `openai/gpt-oss-20b` | Groq | 0 (Groq rejects its native tool calls with HTTP 400) |
+| `nvidia/nemotron-3-ultra-550b-a55b:free` | OpenRouter | 1 (one other run cut by HTTP 429) |
+| `baidu/ernie-5.5-flash-preview:free` | OpenRouter | 0 (HTTP 404 on every run: model no longer served) |
 
 - The two solving models use at most 22 399 input tokens, 1 865 output tokens
   and 122 s per task, far below the limits (300 000, 10 000, 900 s).
@@ -296,6 +296,9 @@ the ablation are in [BENCHMARK_REPORT.md](BENCHMARK_REPORT.md).
 - Code is extracted only from ` ```python ` blocks. XML, Hermes-style JSON and
   ReAct tool-call formats are not converted.
 - `edit_file` does not check the syntax or the style of the file after an edit.
+- A model that answers with a native function call instead of a Python block
+  is not supported: on Groq, `gpt-oss-20b` is rejected with HTTP 400
+  (`tool_use_failed`) and the rejected call is not converted into Python.
 - Each tool call opens a new MCP session (a new server process), which is
   simple but adds latency.
 - The provider is chosen by URL and there is no automatic fallback to another

@@ -50,7 +50,10 @@ quotas make a large grid impossible (see the provider section). The same
 
 ### How results were produced
 
-Each cell is **one run** (`benchmark/run_benchmark.sh`). Pass/Fail is the
+Each cell is **one run** (`benchmark/run_benchmark.sh`). The Groq runs were made
+on 2026-12-06. The OpenRouter runs were redone on 2026-12-07, after the daily
+quota had reset: the first OpenRouter attempts of 2026-12-06 ended on HTTP 429
+and were replaced. Pass/Fail is the
 moulinette's verdict (`Overall: PASSED` in `validate.log`). Iterations, tokens
 and time come from the `solution.json` (`total_time_seconds` is the agent's
 wall-clock time, without the Docker start-up). Runs are not deterministic, so
@@ -69,31 +72,35 @@ a single run per cell shows what is possible, not a probability.
 | gpt-oss-20b | sympy__sympy-14711 | Fail | 0 | 0 | 0 | 4 |
 | gpt-oss-20b | sympy__sympy-13480 | Fail | 0 | 0 | 0 | 3 |
 | gpt-oss-20b | pydata__xarray-4629 | Fail | 0 | 0 | 0 | 4 |
-| nemotron-3-ultra | sympy__sympy-14711 | Fail | 30 | 133 862 | 5 513 | 217 |
-| nemotron-3-ultra | sympy__sympy-13480 | Fail | 22 | 58 004 | 1 584 | 121 |
-| nemotron-3-ultra | pydata__xarray-4629 | Fail | 0 | 0 | 0 | 22 |
-| ernie-5.5-flash | sympy__sympy-14711 | Fail | 0 | 0 | 0 | 22 |
-| ernie-5.5-flash | sympy__sympy-13480 | Fail | 0 | 0 | 0 | 22 |
-| ernie-5.5-flash | pydata__xarray-4629 | Fail | 0 | 0 | 0 | 23 |
+| nemotron-3-ultra | sympy__sympy-13480 | Pass | 13 | 27 910 | 787 | 88 |
+| nemotron-3-ultra | sympy__sympy-14711 | Fail | 30 | 134 308 | 3 397 | 163 |
+| nemotron-3-ultra | pydata__xarray-4629 | Fail | 13 | 41 650 | 1 868 | 99 |
+| ernie-5.5-flash | sympy__sympy-14711 | Fail | 0 | 0 | 0 | 2 |
+| ernie-5.5-flash | sympy__sympy-13480 | Fail | 0 | 0 | 0 | 2 |
+| ernie-5.5-flash | pydata__xarray-4629 | Fail | 0 | 0 | 0 | 2 |
 
-Pass rate: **gpt-oss-120b 3/3, qwen3.8-27b 3/3**, gpt-oss-20b 0/3,
-nemotron-3-ultra 0/3, ernie-5.5-flash 0/3.
+Pass rate: **gpt-oss-120b 3/3, qwen3.8-27b 3/3**, nemotron-3-ultra 1/3,
+gpt-oss-20b 0/3 and ernie-5.5-flash 0/3.
 
 The failures do not all mean the same thing:
 
 - **gpt-oss-20b**: every request was answered with HTTP 400 (4 attempts at the
-  first iteration, 0 steps). The response body is not logged by the agent, so
-  the root cause was not diagnosed. The model itself was not evaluated.
-- **ernie-5.5-flash**: HTTP 429 on the first request of each run (0 steps).
-  The model was not evaluated. These runs came right after the nemotron runs
-  on the same OpenRouter account, which is consistent with OpenRouter's daily
-  limit for free models (50 requests per day without purchased credits, as
-  documented by OpenRouter); the exact limit was not measured.
-- **nemotron-3-ultra**: the only failing model that actually worked on the
-  task. On `sympy-14711` it used all 30 iterations without producing a patch
-  (29 of 30 steps called a tool, 133 862 input tokens). On `sympy-13480` it
-  made 22 steps and then hit HTTP 429. On `xarray-4629` the first request
-  already got HTTP 429.
+  first iteration, 0 steps). Replaying one request with the agent's system
+  prompt showed the cause: Groq returns `tool_use_failed` ("Tool choice is
+  none, but model called a tool") because the model answers with a native
+  function call (`{"name": "run_tests", ...}`) instead of a Python block, and
+  the request declares no tools. The agent never receives the text, so the
+  model could not be evaluated with this pipeline.
+- **ernie-5.5-flash**: HTTP 404 on the first request of each run (0 steps), on
+  2026-12-07. The model was not evaluated: it answered a test request on
+  2026-12-06 but returned 404 the next morning, which shows how quickly the
+  free offer changes. The response body is not logged, so the
+  exact reason is not recorded.
+- **nemotron-3-ultra**: the only OpenRouter model that worked on the tasks. It
+  solved `sympy-13480` (13 iterations). On `sympy-14711` it used all 30
+  iterations without producing a patch (28 of 30 steps called a tool,
+  134 308 input tokens). On `xarray-4629` it made 13 steps and then got HTTP
+  429, so that run was cut by the provider, not by the model.
 
 ## 3. Provider reliability
 
@@ -106,7 +113,7 @@ with `LLM call failed` (a provider error after all retries).
 | gpt-oss-120b | Groq | 3 | 996 | 33 | 11 | 33% | 100% |
 | qwen3.8-27b | Groq | 3 | 1 842 | 26 | 5 | 19% | 100% |
 | gpt-oss-20b | Groq | 3 | n/a | 12 | 12 | 100% | 0% |
-| nemotron-3-ultra | OpenRouter | 3 | 4 584 | 60 | 8 | 13% | 33% |
+| nemotron-3-ultra | OpenRouter | 3 | 3 636 | 60 | 4 | 7% | 67% |
 | ernie-5.5-flash | OpenRouter | 3 | n/a | 12 | 12 | 100% | 0% |
 
 (Average request times are computed over the successful requests only, so they
@@ -122,17 +129,20 @@ Observations:
   run failed on four immediate retries) absorbed the Groq 429s of all six
   successful runs. It did not absorb all of them: one run of the ablation
   (old prompt, run 2) still ended on a 429 after three retries.
-- **OpenRouter free models were slower and less available**: 4.6 s per request
-  for nemotron-3-ultra against 1.0 s and 1.8 s for the Groq models, and two
-  OpenRouter models that could not complete a single run.
-- A single OpenRouter account shares one daily quota between all its free
-  models, so running two OpenRouter models back to back leaves little quota for
-  the second one. Spreading the runs over several days would be needed to
-  compare these models fairly.
+- **OpenRouter free models were slower and less available**: 3.6 s per request
+  for nemotron-3-ultra against 1.0 s and 1.8 s for the Groq models; one run of
+  three was cut by a 429, and the second OpenRouter model returned 404 on every
+  run.
+- OpenRouter's free models share a daily quota. The API reported
+  `X-RateLimit-Limit: 50` and `X-RateLimit-Remaining: 0` after the runs of
+  2026-12-07, with a reset at 2026-12-08 00:00 UTC. The nemotron runs of that
+  day got 56 successful requests before the first 429, so the exact accounting
+  was not investigated. Spreading the runs over several days would be needed
+  to compare these models fairly.
 
 ## 4. Intermediate metrics
 
-Measured on the six successful runs by scanning each step's `sandbox_input`
+Measured on the seven successful runs by scanning each step's `sandbox_input`
 and `sandbox_output`:
 
 - **Exploration efficiency**: step of the first read/search on a file that
@@ -149,13 +159,15 @@ and `sandbox_output`:
 | qwen3.8-27b | sympy-14711 | `vector.py` | 1 | 5 | 11 | 12 | 0 |
 | qwen3.8-27b | sympy-13480 | `hyperbolic.py` | 1 | 2 | 3 | 4 | 0 |
 | qwen3.8-27b | xarray-4629 | `merge.py` | 1 | 2 | 4 | 5 | 0 |
+| nemotron-3-ultra | sympy-13480 | `hyperbolic.py` | 1 | 2 | 6 | 13 | 6 |
 
-- Both models start by reading the relevant file at step 1 in all six runs,
-  and edit it at step 2 in four of six runs.
+- The three models read the relevant file at step 1 in all seven runs, and
+  edit it at step 2 in five of seven.
 - qwen3.8-27b submits right after the tests pass in all three runs.
   gpt-oss-120b wastes four steps on `sympy-14711`: after a first passing
   `run_tests()` it kept exploring and made a second edit (the final patch also
-  changes `__eq__`) before submitting.
+  changes `__eq__`) before submitting. nemotron-3-ultra, on its only success,
+  waited six more steps after its first passing `run_tests()`.
 - On `sympy-14711`, the hardest of the three for both models, the first edit
   came late for qwen (step 5) and the tests only passed at step 11.
 
@@ -210,21 +222,26 @@ small sample, but the two behaviours do not overlap.
 - Both models fit well inside the SWE-bench limits (at most 22 399 input and
   1 865 output tokens against 300 000 and 10 000; at most 122 s against 900 s).
 
-**Disregarded**:
+**Could not be evaluated**:
 
-- `gpt-oss-20b` (as served by Groq with this agent): HTTP 400 on every request.
-  It could not be evaluated, and the cause was not investigated.
-- `ernie-5.5-flash-preview:free`: not evaluated (HTTP 429 on all runs), and it
-  is a preview model.
-- `nemotron-3-ultra-550b-a55b:free`: 0/3, but two of its three runs were cut by
-  rate limiting, so this is not a fair measure of the model. On the one run it
-  could finish it used 30 iterations and 133 862 input tokens without fixing the
-  issue, with 5.9 s per request. It is also the slowest option for an exam
-  limited to 900 s.
+- `gpt-oss-20b` (as served by Groq with this agent): HTTP 400 `tool_use_failed`
+  on every request, because the model emits native tool calls that Groq
+  rejects. Supporting it would require converting the rejected call into a
+  Python call, which the agent does not do.
+- `ernie-5.5-flash-preview:free`: not evaluated (HTTP 404 on 2026-12-07), and
+  it is a preview model.
 
-**Limits of this benchmark**: one run per cell; three tasks; three of the five
-models were mostly blocked by provider errors (rate limits, an unexplained 400)
-rather than measured; OpenRouter quotas would require several days to compare
-its two models properly. The ablation compares prompts on a single task and a
-single model. These results show that the pipeline works with
+**Not selected**: `nvidia/nemotron-3-ultra-550b-a55b:free` solved 1 of 3 tasks
+(`sympy-13480`), and one of its other two runs was cut by a 429. It is slower
+(3.6 s per request against 1.0 s for gpt-oss-120b), it needed 13 iterations
+and 27 910 input tokens on the task that the Groq models solved in 4 iterations
+and about 4 500, and its free quota is small. It remains a possible second
+provider, not a first choice.
+
+**Limits of this benchmark**: one run per cell; three tasks; two of the five
+models (gpt-oss-20b with HTTP 400 `tool_use_failed`, ernie-5.5-flash with HTTP 404)
+could not be evaluated at all, and one run of a third was cut by a rate limit,
+so only three models are really compared; OpenRouter's daily quota would
+require several days to compare its models properly. The ablation compares
+prompts on a single task and a single model. These results show that the pipeline works with
 `gpt-oss-120b`; they do not rank the models in general.
